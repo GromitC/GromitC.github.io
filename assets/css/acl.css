@@ -251,11 +251,50 @@ li { margin: 10px 0; }
 
 .project-list { padding-left: 1.2em; }
 
+/* Two side-by-side project teasers in the home intro. */
+.busy-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 12px 0 18px;
+}
+
+.busy-item {
+  margin: 0;
+  min-width: 0;
+}
+
+.busy-item img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 7 / 4;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid #e3e3e3;
+}
+
+.busy-item figcaption {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.busy-grid--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.busy-grid--three figcaption { font-size: 13px; }
+
 @media (max-width: 700px) {
   .two-col { grid-template-columns: 1fr; gap: 20px; }
   #portrait { margin: 0 auto; }
   .contact { text-align: center; }
   .news-feed { max-height: 220px; }
+}
+
+@media (max-width: 480px) {
+  .busy-grid, .busy-grid--three { grid-template-columns: 1fr; }
 }
 
 /* Single-column sections (Personal page). */
