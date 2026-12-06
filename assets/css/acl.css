@@ -335,6 +335,27 @@ li { margin: 10px 0; }
   .showcase-frame--wingbeat iframe { height: auto; aspect-ratio: 1040 / 420; }
 }
 
+/* ChArtist strip (Portfolio page): one row of annotated results. */
+.chartist-strip {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 6px;
+  margin: 6px 0 18px;
+}
+
+.chartist-strip img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+@media (max-width: 700px) {
+  .chartist-strip { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+}
+
 /* ChArtist swap rows (Portfolio page): reference + skeleton = result. */
 .chartist-grid {
   display: grid;
