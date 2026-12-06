@@ -89,7 +89,7 @@
         { kind: 'yahoo-finance', code: 'get_ticker_info(fields=["sector"]) → sectors.csv', ms: 1200 },
         { kind: 'Bash', code: 'tivy_cli.py render out/stock.pkl --labels sectors.csv', ms: 900 }
       ],
-      text: 'Each pattern now carries a sector breakdown. Funds and Financial Services dominate by count, but the Jan–Feb 2016 V appears in every sector. Pick a sector to see only the patterns it populates (fewer than 20 stocks are hidden), or compare the six largest side by side.',
+      text: 'Each pattern now carries a sector breakdown. Funds and Financial Services dominate by count, but the Jan–Feb 2016 V appears in every sector. Technology is shown first. Pick another sector to see only the patterns it populates (fewer than 20 stocks are hidden), or compare the six largest side by side.',
       art: 'sector' }
   ];
 
@@ -251,7 +251,7 @@
       }
       holder.replaceChildren(svg);
     }
-    sel.autocomplete = 'off'; sel.value = 'all';
+    sel.autocomplete = 'off'; sel.value = String(Math.max(0, meta.views.indexOf('Technology')));
     sel.addEventListener('change', apply); apply(); scrollLog(log);
   }
   async function play() {

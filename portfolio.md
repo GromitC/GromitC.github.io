@@ -68,6 +68,14 @@ title: Portfolio
 
 <div class="onecol">
   <div class="subheader">Human-AI Collaborations To Work On/With Visualizations</div>
+  <div class="epi-strip" aria-label="Six infographics authored with Epigraphics">
+    <img src="assets/images/epigraphics/exemplar_sea_levels.webp" alt="Epigraphics infographic: city skylines under rising sea levels" loading="lazy">
+    <img src="assets/images/epigraphics/exemplar_kobe.webp" alt="Epigraphics infographic: every shot Kobe Bryant ever took" loading="lazy">
+    <img src="assets/images/epigraphics/exemplar_nutrition.webp" alt="Epigraphics infographic: nutritionists versus the public on healthy foods" loading="lazy">
+    <img src="assets/images/epigraphics/exemplar_canary.webp" alt="Epigraphics infographic: a canary's wingbeat deconstructed" loading="lazy">
+    <img src="assets/images/epigraphics/exemplar_spotify.webp" alt="Epigraphics infographic: energy and danceability of Spotify's top 50 songs in 2021" loading="lazy">
+    <img src="assets/images/epigraphics/exemplar_leeds.webp" alt="Epigraphics infographic: a day of weather in Leeds" loading="lazy">
+  </div>
   <p>One of the main challenges of visualization systems is the distance between intent and the interactions needed to realize a final visualization. That gap also keeps moving: as AI advances, what people expect from an interaction shifts, and an interface that closes the gap today reopens it tomorrow. Bridging intent and interaction is therefore a continuous challenge rather than a problem to be solved once.</p>
   <p>My answer is to rethink what users interact with in the first place, so that interactions mirror the ways people already communicate. Infographics are a telling case. They are how most people actually meet data, yet making one still means assembling charts and pictures first and fitting them to the message afterwards. Epigraphics, published at <a target="_blank" href="assets/papers/zhou-chi2024.pdf">CHI 2024</a> with a Best Paper Honorable Mention, is built to invert that workflow. The author writes a concise statement of what the infographic should communicate, and the system uses it as the primary source for generating and recommending every visual component. Treating natural language as a first-class interaction medium aligns the output with the designer's communicative intent from the start. Epigraphics went on stage as Project Infograph It at Adobe Summit Sneaks 2024, in front of 11,000 attendees.</p>
   <div class="showcase-frame showcase-frame--wingbeat">
