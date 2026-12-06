@@ -297,6 +297,132 @@ li { margin: 10px 0; }
   .busy-grid, .busy-grid--three { grid-template-columns: 1fr; }
 }
 
+/* Embedded interactive showcases (Portfolio page): text beside the chart. */
+.showcase-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin: 12px 0 8px;
+}
+
+.showcase-frame {
+  overflow: hidden;
+  background: #fff;
+}
+
+.showcase-frame iframe {
+  display: block;
+  width: 100%;
+  height: 405px;
+  border: 0;
+}
+
+@media (max-width: 700px) {
+  .showcase-frame iframe { height: 420px; }
+}
+
+/* Epigraphics embed: message -> visuals -> infographic, sized by its own aspect ratio. */
+.showcase-frame--wingbeat {
+  margin: 12px 0 16px;
+}
+
+.showcase-frame--wingbeat iframe {
+  height: auto;
+  aspect-ratio: 1040 / 390;
+}
+
+@media (max-width: 700px) {
+  .showcase-frame--wingbeat iframe { height: auto; aspect-ratio: 1040 / 420; }
+}
+
+/* ChArtist swap rows (Portfolio page): reference + skeleton = result. */
+.chartist-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px 40px;
+  margin: 14px 0 16px;
+}
+
+.chartist-row {
+  display: flex;
+  align-items: center;
+  gap: 2%;
+}
+
+.chartist-op {
+  flex: 0 0 auto;
+  color: #bbb;
+  font-size: 18px;
+  user-select: none;
+}
+
+.chartist-cell {
+  position: relative;
+  flex: 1;
+  aspect-ratio: 1 / 1;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  border: 1px solid #e3e3e3;
+  background: #fff;
+}
+
+.chartist-cell img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.chartist-skel {
+  cursor: pointer;
+  border: 1.5px dashed #999;
+  overflow: visible;
+}
+
+.chartist-skel:hover,
+.chartist-skel:focus-visible { box-shadow: 0 0 0 2px rgba(71, 152, 234, 0.25); outline: none; }
+
+.chartist-skel .skel-option {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  border-radius: 3px;
+}
+
+.chartist-skel .skel-option.active { opacity: 1; }
+
+.skel-hint {
+  position: absolute;
+  bottom: -20px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 11px;
+  color: #444;
+  pointer-events: none;
+}
+
+.chartist-out {
+  flex: 1.4;
+  cursor: crosshair;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.07);
+}
+
+.chartist-out .result-img { transition: opacity 0.3s ease; }
+.chartist-out .skeleton-overlay { opacity: 0; mix-blend-mode: multiply; transition: opacity 0.3s ease; }
+.chartist-out:hover .result-img { opacity: 0.35; }
+.chartist-out:hover .skeleton-overlay { opacity: 1; }
+
+@media (max-width: 700px) {
+  .chartist-grid { grid-template-columns: 1fr; gap: 28px; }
+}
+
+/* TiVy chat replay embed (Portfolio page): fixed-height chat window with its own scrolling. */
+.showcase-frame--chat { margin: 12px 0 18px; }
+.showcase-frame--chat iframe { height: 680px; }
+
 /* Single-column sections (Personal page). */
 .onecol { margin: 0 0 32px; }
 .onecol h5 {

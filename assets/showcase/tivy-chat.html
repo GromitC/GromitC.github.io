@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TiVy as an agent skill: scripted chat replay in three steps</title>
+<style>
+  :root { --bg: #f4f3ee; --panel: #fff; --line: #e4e2da; --ink: #222; --muted: #6b6a66; --accent: #d97757; --user: #ebe9e0; }
+  html, body { margin: 0; background: transparent; color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 13px; line-height: 1.45; }
+  #row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 2px; box-sizing: border-box; }
+  .win { display: flex; flex-direction: column; height: 640px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-width: 0; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 11.5px; color: var(--muted); }
+  .bar .dots span { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #dcdad2; margin-right: 4px; }
+  .bar .title { flex: 1; text-align: center; font-weight: 500; color: #444; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar .step { font-size: 10.5px; color: #999; }
+  .log { flex: 1; overflow-y: auto; padding: 12px 12px 6px; scroll-behavior: smooth; }
+  .msg { opacity: 0; transform: translateY(6px); transition: opacity .35s ease, transform .35s ease; margin: 0 0 12px; }
+  .msg.in { opacity: 1; transform: none; }
+  .user { display: flex; justify-content: flex-end; }
+  .user .bubble { max-width: 88%; background: var(--user); border-radius: 14px 14px 4px 14px; padding: 8px 12px; white-space: pre-wrap; }
+  .caret { display: inline-block; width: 1px; height: 1em; background: var(--ink); vertical-align: -2px; margin-left: 1px; animation: blink .9s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .asst { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; }
+  .avatar { width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 12px; margin-top: 2px; }
+  .body { min-width: 0; } .body > * + * { margin-top: 7px; } .body p { margin: 0; }
+  .thinking span { display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: #b5b3aa; animation: pulse 1s ease-in-out infinite; }
+  .thinking span:nth-child(2) { animation-delay: .15s; } .thinking span:nth-child(3) { animation-delay: .3s; }
+  @keyframes pulse { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-2px); } }
+  .tool { display: flex; align-items: flex-start; gap: 7px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font-size: 11px; color: #444; opacity: 0; transition: opacity .3s ease; }
+  .tool.in { opacity: 1; }
+  .tool .kind { color: var(--muted); white-space: nowrap; padding-top: 1px; }
+  .tool code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 10.5px; color: #333; flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.4; }
+  .tool .st { width: 12px; height: 12px; flex: none; border-radius: 50%; margin-top: 2px; }
+  .tool .st.run { border: 2px solid #d9d7cf; border-top-color: var(--accent); animation: spin .8s linear infinite; }
+  .tool .st.ok { background: #2e9e5b; position: relative; }
+  .tool .st.ok::after { content: ""; position: absolute; left: 4px; top: 1.5px; width: 2.5px; height: 6px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .art { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .art canvas, .art svg { display: block; width: 100%; height: auto; }
+  .art .cap { padding: 5px 9px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); }
+  .art .ctl { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-bottom: 1px solid var(--line); font-size: 11.5px; color: #444; flex-wrap: wrap; }
+  .art select { font: inherit; font-size: 11.5px; padding: 2px 22px 2px 7px; border: 1px solid #cfcdc4; border-radius: 6px; background: #fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0l5 6 5-6z' fill='%23666'/></svg>") no-repeat right 7px center; appearance: none; -webkit-appearance: none; color: var(--ink); max-width: 100%; }
+  .art .sw { width: 9px; height: 9px; border-radius: 2px; display: inline-block; vertical-align: -1px; margin-right: 4px; }
+  .art .note { margin-left: auto; color: var(--muted); }
+  .composer { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--panel); border-top: 1px solid var(--line); }
+  .composer .box { flex: 1; border: 1px solid var(--line); border-radius: 9px; padding: 6px 10px; color: #a3a19a; font-size: 12px; }
+  .composer button { font: inherit; font-size: 11px; color: var(--accent); background: none; border: 1px solid #efd6cb; border-radius: 7px; padding: 5px 9px; cursor: pointer; }
+  .composer button:hover { background: #fbf1ec; }
+  #foot { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 8px 2px 0; font-size: 11px; color: #a3a19a; }
+  #foot button { font: inherit; font-size: 11.5px; color: var(--accent); background: none; border: 1px solid #efd6cb; border-radius: 7px; padding: 4px 10px; cursor: pointer; }
+  #foot button:hover { background: #fbf1ec; }
+  svg text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  @media (max-width: 760px) {
+    #row { grid-template-columns: 1fr; }
+    .win { height: auto; }
+    .log { overflow: visible; }
+  }
+  @media (prefers-reduced-motion: reduce) { .msg, .tool { transition: none; } }
+</style>
+</head>
+<body>
+<div id="row" role="region" aria-label="Scripted chat replay in three windows showing TiVy used as an agent skill"></div>
+<div id="foot"><span>Scripted replay of an agent session</span><button id="replay" type="button">Replay</button></div>
+<script src="wingbeat/d3.v7.min.js"></script>
+<script>
+(function () {
+  var DATA = 'tivy/';
+  var SECTOR_COLORS = { 'All sectors': ['#257de0', '#222'], 'Fund': ['#257de0', '#1757ac'], 'Financial Services': ['#f47230', '#b84a12'],
+    'Healthcare': ['#00b894', '#007a62'], 'Industrials': ['#f2a600', '#a86f00'], 'Technology': ['#ee7fac', '#b8406f'], 'Consumer Cyclical': ['#008a17', '#005c0f'] };
+  var COMPARE = [0, 5, 6, 11];   // patterns of different lengths for the side-by-side view
+  var MIN_N = 20;                 // sector views drop patterns with fewer stocks than this
+  var STEPS = [
+    { title: 'Fetch prices', user: 'Fetch me stock price 2015-16 using yahoo finance mcp',
+      tools: [
+        { kind: 'yahoo-finance', code: 'get_historical_prices(exchange="NASDAQ", start="2015-05-01", end="2016-05-20", interval="1d")', ms: 1400 },
+        { kind: 'Bash', code: 'python normalize.py → stock_prices.csv  (4,470 × 270)', ms: 700 }
+      ],
+      text: 'Pulled daily adjusted closes for 4,470 NASDAQ tickers over 270 trading days and z-normalized each series. Plotting them all at once shows why that is not enough:',
+      art: 'raw' },
+    { title: 'Summarize with TiVy', user: 'Use tivy skill to summarize the time series for visual exploration',
+      tools: [
+        { kind: 'Skill', code: 'tivy — Time Series Visual Summary', ms: 600 },
+        { kind: 'Bash', code: 'tivy_cli.py run stock_prices.csv --chunk-size 50 --min-support 10 --min-length 50', ms: 1800 }
+      ],
+      text: 'TiVy mined 14 subsequence patterns. Each chart is a band graph: grey is the full range, blue the middle 90%, and the black line a representative stock, thicker when more stocks follow it. Most groups drift down, a sharp V in Jan–Feb 2016 cuts across several, and a few climb from autumn 2015.',
+      art: 'grid' },
+    { title: 'Annotate by sector', user: 'Further annotate the results with industry sectors',
+      tools: [
+        { kind: 'yahoo-finance', code: 'get_ticker_info(fields=["sector"]) → sectors.csv', ms: 1200 },
+        { kind: 'Bash', code: 'tivy_cli.py render out/stock.pkl --labels sectors.csv', ms: 900 }
+      ],
+      text: 'Each pattern now carries a sector breakdown. Funds and Financial Services dominate by count, but the Jan–Feb 2016 V appears in every sector. Pick a sector to see only the patterns it populates (fewer than 20 stocks are hidden), or compare the six largest side by side.',
+      art: 'sector' }
+  ];
+
+  var row = document.getElementById('row'), run = 0, meta, bands, raw;
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, reduced ? 0 : ms); }); }
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function postHeight() { if (window.parent !== window) window.parent.postMessage({ type: 'embed-height', height: Math.ceil(document.body.getBoundingClientRect().height) }, '*'); }
+
+  // ---------- data
+  var loading = Promise.all([
+    fetch(DATA + 'meta.json').then(function (r) { return r.json(); }),
+    fetch(DATA + 'bands.i8').then(function (r) { return r.arrayBuffer(); }),
+    fetch(DATA + 'raw_series.i8').then(function (r) { return r.arrayBuffer(); })
+  ]).then(function (res) { meta = res[0]; bands = new Int8Array(res[1]); raw = new Int8Array(res[2]); });
+  function val(v) { return v === -128 ? NaN : v / 30; }
+  function series(view, k, which) {          // which: 0 lo, 1 hi, 2 q05, 3 q95, 4 rep
+    var T = meta.t, off = ((view * meta.patterns + k) * 5 + which) * T, out = new Array(T);
+    for (var i = 0; i < T; i++) out[i] = val(bands[off + i]);
+    return out;
+  }
+  function monthIndex(ym) { return meta.dates.findIndex(function (d) { return d.slice(0, 7) === ym; }); }
+  function label(ym) { var m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+ym.slice(5, 7) - 1]; return m + " '" + ym.slice(2, 4); }
+
+  // ---------- window 1: raw series on a canvas, drawn progressively
+  function drawRaw(box, token) {
+    var W = 420, H = 320, m = { l: 30, r: 6, t: 8, b: 20 }, dpr = Math.min(2, window.devicePixelRatio || 1);
+    var c = el('canvas'); c.width = W * dpr; c.height = H * dpr; c.setAttribute('aria-label', 'All 4,470 normalized stock series drawn in one chart'); c.setAttribute('role', 'img');
+    var cap = el('div', 'cap', 'stock_prices.csv · drawing…'); box.appendChild(c); box.appendChild(cap);
+    var ctx = c.getContext('2d'); ctx.scale(dpr, dpr);
+    var T = meta.t, n = meta.rows, x = d3.scaleLinear([0, T - 1], [m.l, W - m.r]), y = d3.scaleLinear([-4.1, 4.1], [H - m.b, m.t]);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+    // axes
+    ctx.strokeStyle = '#f0f0f0'; ctx.lineWidth = 1; ctx.fillStyle = '#777'; ctx.font = '9px system-ui, sans-serif';
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    [-4, -2, 0, 2, 4].forEach(function (v) { ctx.beginPath(); ctx.moveTo(m.l, y(v)); ctx.lineTo(W - m.r, y(v)); ctx.stroke(); ctx.fillText(v, m.l - 4, y(v)); });
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ['2015-05','2015-07','2015-09','2015-11','2016-01','2016-03','2016-05'].forEach(function (ym) { var i = monthIndex(ym); ctx.beginPath(); ctx.moveTo(x(i), m.t); ctx.lineTo(x(i), H - m.b); ctx.stroke(); ctx.fillText(label(ym), x(i), H - m.b + 4); });
+    ctx.strokeStyle = '#dcdcdc'; ctx.beginPath(); ctx.moveTo(m.l, m.t); ctx.lineTo(m.l, H - m.b); ctx.lineTo(W - m.r, H - m.b); ctx.stroke();
+    ctx.save(); ctx.translate(9, (m.t + H - m.b) / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#444'; ctx.fillText('Normalized price (z-score)', 0, 0); ctx.restore();
+    // series, in chunks so the chart visibly fills in
+    ctx.strokeStyle = 'rgba(70,130,180,0.07)'; ctx.lineWidth = 0.6; ctx.lineJoin = 'round';
+    var i = 0, CH = reduced ? n : 120;
+    return new Promise(function (done) {
+      function chunk() {
+        if (token !== run) return done();
+        var end = Math.min(n, i + CH);
+        ctx.beginPath();
+        for (; i < end; i++) {
+          var off = i * T, pen = false;
+          for (var t = 0; t < T; t++) { var v = raw[off + t]; if (v === -128) { pen = false; continue; } var px = x(t), py = y(v / 30); if (pen) ctx.lineTo(px, py); else { ctx.moveTo(px, py); pen = true; } }
+        }
+        ctx.stroke();
+        if (i < n) { cap.textContent = 'stock_prices.csv · drawing ' + Math.round(100 * i / n) + '%'; requestAnimationFrame(chunk); }
+        else { cap.textContent = 'stock_prices.csv · 4,470 tickers · May 2015 – May 2016'; done(); }
+      }
+      requestAnimationFrame(chunk);
+    });
+  }
+
+  // ---------- windows 2 and 3: SVG band-graph grids drawn with D3
+  var W = 420, H = 320;
+  function bandChart(g, w, h, view, k, color, dark, lw, opts) {
+    var T = meta.t, lo = series(view, k, 0), hi = series(view, k, 1), q05 = series(view, k, 2), q95 = series(view, k, 3), rep = series(view, k, 4);
+    var x = d3.scaleLinear([0, T - 1], [0, w]), y = d3.scaleLinear([-4.1, 4.1], [h, 0]);
+    var area = function (a, b) { return d3.area().defined(function (d, i) { return !isNaN(a[i]) && !isNaN(b[i]); }).x(function (d, i) { return x(i); }).y0(function (d, i) { return y(a[i]); }).y1(function (d, i) { return y(b[i]); })(lo); };
+    var line = d3.line().defined(function (d) { return !isNaN(d); }).x(function (d, i) { return x(i); }).y(function (d) { return y(d); });
+    var yt = opts.yticks || [-2, 0, 2], fs = opts.fs || 5.2;
+    g.append('g').attr('class', 'grid').selectAll('line').data(yt).join('line').attr('x1', 0).attr('x2', w).attr('y1', y).attr('y2', y).attr('stroke', '#f0f0f0').attr('stroke-width', 0.6);
+    var xt = ['2015-07', '2016-01'].map(monthIndex);
+    g.append('g').selectAll('line').data(xt).join('line').attr('y1', 0).attr('y2', h).attr('x1', x).attr('x2', x).attr('stroke', '#f0f0f0').attr('stroke-width', 0.6);
+    g.append('path').attr('d', area(lo, hi)).attr('fill', '#e6e6e6');
+    g.append('path').attr('d', area(q05, q95)).attr('fill', color).attr('fill-opacity', 0.55);
+    g.append('path').attr('d', line(rep)).attr('fill', 'none').attr('stroke', dark).attr('stroke-width', lw).attr('stroke-linejoin', 'round');
+    g.append('path').attr('d', 'M0,0V' + h + 'H' + w).attr('fill', 'none').attr('stroke', '#dcdcdc').attr('stroke-width', 0.7);
+    g.append('g').attr('fill', '#777').attr('font-size', fs).attr('text-anchor', 'end').selectAll('text').data(yt).join('text').attr('x', -2.5).attr('y', y).attr('dy', '0.32em').text(function (d) { return d; });
+    g.append('g').attr('fill', '#777').attr('font-size', fs).attr('text-anchor', 'middle').selectAll('text').data(xt).join('text').attr('x', x).attr('y', h + fs + 2).text(function (d, i) { return label(['2015-07', '2016-01'][i]); });
+    var n = meta.n[view][k], iv = meta.intervals[k];
+    if (opts.count) g.append('text').attr('x', w - 2).attr('y', fs + 1).attr('text-anchor', 'end').attr('font-size', fs).attr('fill', '#777').text('n=' + n);
+    g.append('title').text('Pattern ' + (k + 1) + ' · ' + n + ' stocks · ' + meta.dates[iv[0]] + ' to ' + meta.dates[iv[1] - 1]);
+  }
+  function keep(view) { var ks = []; for (var k = 0; k < meta.patterns; k++) if (view === 0 || meta.n[view][k] >= MIN_N) ks.push(k); return ks; }
+  function gridSvg(view, opts) {
+    var svg = d3.create('svg').attr('viewBox', [0, 0, W, H]).attr('role', 'img').attr('aria-label', opts.aria);
+    svg.append('rect').attr('width', W).attr('height', H).attr('fill', '#fff');
+    var ks = keep(view), cols = ks.length > 9 ? 4 : ks.length > 4 ? 3 : 2, rows = Math.max(1, Math.ceil(ks.length / cols));
+    var L = 34, R = 4, Tm = 6, B = 14, gx = 12, gy = 16, fs = cols === 4 ? 5.2 : cols === 3 ? 6 : 7;
+    var cw = (W - L - R - gx * (cols - 1)) / cols, ch = (H - Tm - B - gy * (rows - 1)) / rows;
+    var c = SECTOR_COLORS[meta.views[view]];
+    ks.forEach(function (k, i) {
+      var g = svg.append('g').attr('transform', 'translate(' + (L + (i % cols) * (cw + gx)) + ',' + (Tm + Math.floor(i / cols) * (ch + gy)) + ')');
+      bandChart(g, cw, ch, view, k, c[0], c[1], 0.6 + 1.6 * meta.n[view][k] / (view === 0 ? 1002 : 250), { count: view !== 0, fs: fs });
+    });
+    svg.append('text').attr('transform', 'translate(8,' + (H / 2) + ') rotate(-90)').attr('text-anchor', 'middle').attr('font-size', 7.5).attr('fill', '#444').text('Normalized price (z-score)');
+    return svg.node();
+  }
+  function compareSvg() {
+    var svg = d3.create('svg').attr('viewBox', [0, 0, W, H]).attr('role', 'img').attr('aria-label', 'Four patterns of different lengths, one row per sector');
+    svg.append('rect').attr('width', W).attr('height', H).attr('fill', '#fff');
+    var cols = COMPARE.length, rows = meta.views.length - 1, L = 92, R = 4, Tm = 4, B = 12, gx = 12, gy = 14;
+    var cw = (W - L - R - gx * (cols - 1)) / cols, ch = (H - Tm - B - gy * (rows - 1)) / rows;
+    for (var v = 1; v < meta.views.length; v++) {
+      var name = meta.views[v], c = SECTOR_COLORS[name], ty = Tm + (v - 1) * (ch + gy);
+      svg.append('text').attr('x', L - 14).attr('y', ty + ch / 2).attr('dy', '0.32em').attr('text-anchor', 'end').attr('font-size', 7).attr('fill', '#222').text(name);
+      for (var j = 0; j < cols; j++) {
+        var k = COMPARE[j], g = svg.append('g').attr('transform', 'translate(' + (L + j * (cw + gx)) + ',' + ty + ')');
+        if (meta.n[v][k] < MIN_N) { g.attr('opacity', 0.3); g.append('text').attr('x', cw / 2).attr('y', ch / 2).attr('dy', '0.32em').attr('text-anchor', 'middle').attr('font-size', 5).attr('fill', '#777').text('n=' + meta.n[v][k] + ' < ' + MIN_N); }
+        bandChart(g, cw, ch, v, k, c[0], c[1], 0.5 + 1.4 * meta.n[v][k] / 250, { yticks: [-2, 2], fs: 4.6 });
+      }
+    }
+    return svg.node();
+  }
+
+  // ---------- chat windows
+  function makeWindow(step, i) {
+    var w = el('div', 'win');
+    w.innerHTML = '<div class="bar"><span class="dots"><span></span><span></span><span></span></span><span class="title">' + step.title + '</span><span class="step">' + (i + 1) + ' / ' + STEPS.length + '</span></div><div class="log"></div><div class="composer"><div class="box">Reply…</div></div>';
+    row.appendChild(w); return w.querySelector('.log');
+  }
+  function scrollLog(log) { log.scrollTop = log.scrollHeight; postHeight(); }
+  function show(e, log) { requestAnimationFrame(function () { e.classList.add('in'); scrollLog(log); }); }
+  async function typeUser(log, text, token) {
+    var m = el('div', 'msg user'), b = el('div', 'bubble'); m.appendChild(b); log.appendChild(m); show(m, log);
+    var caret = el('span', 'caret'); b.appendChild(caret);
+    for (var i = 0; i < text.length; i++) { if (token !== run) return; caret.before(document.createTextNode(text[i])); await sleep(14 + Math.random() * 16); }
+    await sleep(300); caret.remove();
+  }
+  function assistant(log) {
+    var m = el('div', 'msg asst'); m.appendChild(el('div', 'avatar', '&#10022;'));
+    var body = el('div', 'body'); m.appendChild(body); log.appendChild(m); show(m, log); return body;
+  }
+  async function tool(log, body, t, token) {
+    var r = el('div', 'tool'); r.innerHTML = '<span class="kind">' + t.kind + '</span><code></code><span class="st run"></span>';
+    r.querySelector('code').textContent = t.code; body.appendChild(r); show(r, log);
+    await sleep(t.ms); if (token !== run) return;
+    r.querySelector('.st').className = 'st ok';
+  }
+  async function artifact(log, body, kind, token) {
+    var box = el('div', 'art'); body.appendChild(box);
+    if (kind === 'raw') { await drawRaw(box, token); scrollLog(log); return; }
+    if (kind === 'grid') {
+      box.appendChild(gridSvg(0, { aria: 'Grid of 14 time series patterns mined by TiVy' }));
+      box.appendChild(el('div', 'cap', 'out/stock.svg · 14 patterns of varying length')); scrollLog(log); return;
+    }
+    var ctl = el('div', 'ctl'); ctl.innerHTML = '<label>Sector <select aria-label="Choose an industry sector"></select></label><span class="note"></span>';
+    var sel = ctl.querySelector('select'), note = ctl.querySelector('.note');
+    var options = [{ v: 'all', t: 'All sectors' }, { v: 'cmp', t: 'Compare six sectors' }].concat(meta.views.slice(1).map(function (s, i) { return { v: String(i + 1), t: s }; }));
+    options.forEach(function (o) { var e = document.createElement('option'); e.value = o.v; e.textContent = o.t; sel.appendChild(e); });
+    var holder = el('div'), cap = el('div', 'cap'); box.appendChild(ctl); box.appendChild(holder); box.appendChild(cap);
+    function apply() {
+      var v = sel.value, svg, n;
+      if (v === 'cmp') { svg = compareSvg(); note.textContent = 'four patterns · six sectors'; cap.textContent = 'out/stock_by_sector.svg · one row per sector'; }
+      else {
+        var view = v === 'all' ? 0 : +v, name = meta.views[view]; n = meta.n[view].reduce(function (a, b) { return a + b; }, 0);
+        svg = gridSvg(view, { aria: 'TiVy patterns: ' + name });
+        var kept = keep(view).length;
+        note.innerHTML = '<span class="sw" style="background:' + SECTOR_COLORS[name][0] + '"></span>' + n.toLocaleString() + ' series · ' + kept + (kept < meta.patterns ? ' of ' + meta.patterns : '') + ' patterns';
+        cap.textContent = 'out/stock_by_sector.svg · ' + (view === 0 ? 'all sectors' : name + ' only, patterns with fewer than ' + MIN_N + ' stocks hidden');
+      }
+      holder.replaceChildren(svg);
+    }
+    sel.autocomplete = 'off'; sel.value = 'all';
+    sel.addEventListener('change', apply); apply(); scrollLog(log);
+  }
+  async function play() {
+    var token = ++run; row.innerHTML = '';
+    var logs = STEPS.map(makeWindow); postHeight();
+    await loading;
+    for (var i = 0; i < STEPS.length; i++) {
+      var step = STEPS[i], log = logs[i];
+      if (i > 0) await sleep(700);
+      await typeUser(log, step.user, token); if (token !== run) return;
+      await sleep(350);
+      var body = assistant(log), th = el('div', 'thinking', '<span></span><span></span><span></span>'); body.appendChild(th); scrollLog(log);
+      await sleep(650); if (token !== run) return; th.remove();
+      for (var j = 0; j < step.tools.length; j++) { await tool(log, body, step.tools[j], token); if (token !== run) return; await sleep(220); }
+      var p = el('p', null); p.textContent = step.text; body.appendChild(p); scrollLog(log);
+      await sleep(450); if (token !== run) return;
+      await artifact(log, body, step.art, token);
+    }
+  }
+  document.getElementById('replay').addEventListener('click', play);
+  new ResizeObserver(postHeight).observe(document.body);
+  if (window.parent === window || !('IntersectionObserver' in window)) play();
+  else {
+    STEPS.forEach(makeWindow); postHeight();
+    var started = false, io = new IntersectionObserver(function (es) {
+      if (!started && es.some(function (e) { return e.isIntersecting; })) { started = true; io.disconnect(); play(); }
+    }, { threshold: 0.25 });
+    io.observe(document.body);
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Epigraphics example: from message to infographic</title>
+<style>
+  :root { --coral: #e07a6a; --coral-soft: #f3b4a6; --cream: #fcf7dd; --ink: #222; --muted: #555; }
+  html, body { margin: 0; background: #fff; color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #stage { position: relative; display: grid; grid-template-columns: 30fr 24fr 46fr; gap: 0 6%; align-items: center; padding: 34px 8px 10px; box-sizing: border-box; }
+  /* Left: the epigraph */
+  .epigraph { background: var(--cream); border: 1.5px dashed var(--coral-soft); border-radius: 4px; padding: 14px 14px; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; line-height: 1.6; color: var(--ink); }
+  .epigraph .word { border: 1.5px solid var(--coral); border-radius: 4px; padding: 0 3px; }
+  .epigraph mark { background: var(--coral-soft); color: var(--ink); border-radius: 3px; padding: 0 1px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  /* Middle: intermediate products */
+  .middle { display: flex; flex-direction: column; gap: 26px; }
+  .product { position: relative; background: #fff; border: 1px solid #e3e3e3; border-radius: 4px; overflow: hidden; line-height: 0; }
+  .product img, .product svg { display: block; width: 100%; height: auto; }
+  /* Right: the final infographic */
+  .final { line-height: 0; }
+  .final svg { display: block; width: 100%; height: auto; }
+  /* Arrow overlay */
+  #arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  #arrows path { fill: none; stroke: var(--coral); stroke-width: 1.4; }
+  #arrows text { font-size: 12px; fill: var(--muted); }
+  #status { font-size: 13px; color: #666; padding: 12px; line-height: 1.4; }
+  /* Narrow screens: stack the three stages and route the arrows downward. */
+  @media (max-width: 640px) {
+    #stage { grid-template-columns: 1fr; gap: 46px 0; padding: 10px 8px 8px; }
+    .epigraph { font-size: 12px; }
+    .middle { flex-direction: row; gap: 4%; }
+    .product { flex: 1; min-width: 0; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="epigraph" id="epigraph">This illustration shows the wingbeat of a <span class="word" id="hl-word">canary</span>. Each frame is based on body positions traced from a slow-motion video of the bird. <mark id="hl-phrase">Specific points on the wings were marked at each of the 15 frames and connected using imaginary curves.</mark></div>
+  <div class="middle">
+    <div class="product bird" id="product-bird"><img src="wingbeat/canary_frames_1.webp" alt="A canary, the visual retrieved for the word “canary”"></div>
+    <div class="product" id="product-chart"><div id="status">Loading…</div></div>
+  </div>
+  <div class="final" id="final"><div id="status">Loading…</div></div>
+  <svg id="arrows" aria-hidden="true">
+    <defs>
+      <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 Z" fill="#e07a6a"/>
+      </marker>
+    </defs>
+  </svg>
+</div>
+<script src="wingbeat/d3.v7.min.js"></script>
+<script>
+// Self-contained port of the "Wingbeat Visualization" Observable notebook
+// (https://observablehq.com/d/e1b01fb1d4e06905), an infographic authored with Epigraphics,
+// extended into a three-stage illustration: message -> retrieved visuals -> arranged infographic.
+(async function () {
+  var finalBox = document.getElementById('final'), chartBox = document.getElementById('product-chart');
+  try {
+    var imageWidth = 2400, imageHeight = 1676;            // native frame size the coordinates were traced on
+    var frames = d3.range(1, 16).map(function (i) { return 'wingbeat/canary_frames_' + i + '.webp'; });
+    var data = await d3.csv('wingbeat/data.csv');
+    var scale = 0.3, padding = 50;
+    var line = d3.line()
+      .x(function (d) { return d['x position'] * scale; })
+      .y(function (d) { return d['y position'] * scale; });
+    var frameData = d3.groups(data, function (d) { return d.frame; });
+    var curveData = d3.groups(data, function (d) { return d['wing type']; });
+    function triangulate(rows) {
+      var result = [], first = rows.slice(0, rows.length / 2), second = rows.slice(rows.length / 2);
+      for (var k = 0; k < first.length - 1; k++) {
+        result.push([first[k], first[k + 1], second[k]]);
+        result.push([second[k], second[k + 1], first[k + 1]]);
+      }
+      return result;
+    }
+    var triangles = triangulate(data);
+
+    // Draws the data layer (dots, per-frame wing lines, closed curves, translucent triangles).
+    function drawData(g, i, triangleFill) {
+      var scatter = g.selectAll('.wing-dots').data(data).enter().append('circle')
+        .attr('class', 'wing-dots')
+        .attr('cx', function (d) { return d['x position'] * scale; })
+        .attr('cy', function (d) { return d['y position'] * scale; })
+        .attr('r', 3).attr('fill', 'brown')
+        .style('opacity', function (d) { return parseInt(d.frame) === (i + 1) ? 1 : 0.5; });
+      var frame = g.selectAll('.wing-frame').data(frameData).enter().append('path')
+        .attr('class', 'wing-frame')
+        .attr('d', function (d) { return line(d[1]); })
+        .attr('stroke', 'brown').attr('fill', 'none')
+        .style('opacity', function (d) { return parseInt(d[0]) === (i + 1) ? 1 : 0.1; });
+      g.selectAll('.wing-curve').data(curveData).enter().append('path')
+        .attr('class', 'wing-curve')
+        .attr('d', function (d) { return line.curve(d3.curveCatmullRomClosed)(d[1]); })
+        .attr('stroke', 'brown').attr('fill', 'none').attr('opacity', 1);
+      g.selectAll('.abstract-curve').data(triangles).enter().append('path')
+        .attr('class', 'abstract-curve')
+        .attr('d', function (d) { return line.curve(d3.curveLinearClosed)(d); })
+        .attr('stroke', 'none').attr('fill', triangleFill).attr('opacity', triangleFill === 'white' ? 0.1 : 0.08);
+      return { scatter: scatter, frame: frame };
+    }
+
+    // Middle product: the chart alone, as derived from the highlighted subphrase.
+    var chartSvg = d3.create('svg')
+      .attr('viewBox', [0, 0, imageWidth * scale + padding, imageHeight * scale + padding])
+      .attr('role', 'img').attr('aria-label', 'Traced wing positions across 15 frames, connected by curves');
+    chartSvg.append('rect').attr('width', '100%').attr('height', '100%').attr('fill', '#fff');
+    drawData(chartSvg.append('g').attr('transform', 'translate(' + padding + ',' + padding + ')'), 0, 'brown');
+    chartBox.replaceChildren(chartSvg.node());
+
+    // Right: the arranged infographic, animated as in the notebook.
+    var svg = d3.create('svg')
+      .attr('viewBox', [0, 0, imageWidth * scale + padding, imageHeight * scale + padding])
+      .attr('role', 'img').attr('aria-label', 'Animated infographic of a canary\'s wingbeat across 15 traced frames');
+    svg.style('background-color', 'lightblue');
+    var g = svg.append('g').attr('transform', 'translate(' + padding + ',' + padding + ')');
+    var i = 0, freq = 100, time_prev = 0;
+    var birds = g.selectAll('.bird-image').data(frames).enter().append('image')
+      .attr('class', 'bird-image')
+      .attr('href', function (d) { return d; })
+      .attr('width', imageWidth * scale).attr('height', imageHeight * scale)
+      .style('opacity', function (d, _i) { return _i === i ? 1 : 0; });
+    var layers = drawData(g, i, 'white');
+    g.selectAll('.titles').data(['FLIGHT VIDEOS', 'DECONSTRUCTED']).enter().append('text')
+      .attr('class', 'titles').attr('dy', function (d, _i) { return _i + 'em'; })
+      .text(function (d) { return d; })
+      .attr('fill', 'white').style('font-size', '32px').style('font-family', 'arial');
+    var description = [
+      'This illustration shows the wingbeat of a canary.',
+      'Each frame is based on body positions traced from',
+      'a slow-motion video of the bird. Specific points on',
+      'the wings were marked at each of the 15 frames and',
+      'connected using imaginary curves.'
+    ];
+    g.selectAll('.description').data(description).enter().append('text')
+      .attr('class', 'description').attr('transform', 'translate(0,70)')
+      .attr('dy', function (d, _i) { return _i + 'em'; })
+      .text(function (d) { return d; })
+      .attr('fill', 'white').style('font-size', '12px').style('font-family', 'arial');
+    d3.timer(function (elapsed) {
+      if (elapsed - time_prev > freq) {
+        time_prev = elapsed;
+        i = (i + 1) % frames.length;
+        birds.style('opacity', function (d, _i) { return _i === i ? 1 : 0; });
+        layers.scatter.style('opacity', function (d) { return parseInt(d.frame) === (i + 1) ? 1 : 0.5; });
+        layers.frame.style('opacity', function (d) { return parseInt(d[0]) === (i + 1) ? 1 : 0.1; });
+      }
+    });
+    finalBox.replaceChildren(svg.node());
+  } catch (err) {
+    finalBox.replaceChildren(Object.assign(document.createElement('div'), { id: 'status', textContent: 'Could not load the infographic: ' + err }));
+  }
+
+  // Arrows: highlight -> intermediate product -> final infographic, laid out from live element positions.
+  var stage = document.getElementById('stage'), arrows = document.getElementById('arrows');
+  function rect(el) {
+    var r = el.getBoundingClientRect(), s = stage.getBoundingClientRect();
+    return { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height, r: r.right - s.left, b: r.bottom - s.top, cy: r.top - s.top + r.height / 2 };
+  }
+  function lastLineRect(el) {               // right end of the last rendered line of an inline element
+    var rs = el.getClientRects(), s = stage.getBoundingClientRect(), r = rs[rs.length - 1];
+    return { r: r.right - s.left, cy: r.top - s.top + r.height / 2, top: r.top - s.top };
+  }
+  function elbow(x1, y1, x2, y2, xm) { return 'M' + x1 + ',' + y1 + ' H' + xm + ' V' + y2 + ' H' + x2; }
+  function label(x, y, text, anchor) {
+    var t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    t.setAttribute('x', x); t.setAttribute('y', y); t.setAttribute('text-anchor', anchor || 'end'); t.textContent = text; arrows.appendChild(t);
+  }
+  function path(d) {
+    var p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', d); p.setAttribute('marker-end', 'url(#head)'); arrows.appendChild(p);
+  }
+  function postHeight() {
+    if (window.parent === window) return;
+    window.parent.postMessage({ type: 'embed-height', height: Math.ceil(document.body.getBoundingClientRect().height) }, '*');
+  }
+  function layout() {
+    Array.from(arrows.querySelectorAll('path, text')).forEach(function (n) { n.remove(); });
+    var ep = rect(document.getElementById('epigraph')), bird = rect(document.getElementById('product-bird')), chart = rect(document.getElementById('product-chart')), fin = rect(document.getElementById('final'));
+    var word = rect(document.getElementById('hl-word')), phrase = lastLineRect(document.getElementById('hl-phrase'));
+    if (stage.getBoundingClientRect().width < 640) { layoutStacked(ep, bird, chart, fin, word, phrase); postHeight(); return; }
+    var gap1 = bird.x - ep.r, gap2 = fin.x - bird.r, pad = 6;
+    // Individual word: up from the boxed word, across the top, down into the bird.
+    var topY = Math.min(bird.y, ep.y) - 12;
+    path('M' + (word.x + word.w / 2) + ',' + (word.y - 1) + ' V' + topY + ' H' + (bird.x + bird.w / 2) + ' V' + (bird.y - pad));
+    label(bird.x + bird.w / 2 - 8, topY - 5, 'Individual word');
+    // Subphrase: out of the highlight's last line, elbow into the chart.
+    path(elbow(ep.r + 2, phrase.cy, chart.x - pad, chart.cy, ep.r + gap1 / 2));
+    label(chart.x - 10, chart.cy - 8, 'Subphrase');
+    // Arrangement: both products into the final infographic.
+    var xm = bird.r + gap2 / 2;
+    path(elbow(bird.r + 2, bird.cy, fin.x - pad, fin.y + fin.h * 0.35, xm));
+    path(elbow(chart.r + 2, chart.cy, fin.x - pad, fin.y + fin.h * 0.65, xm));
+    label(fin.x - 10, fin.y + fin.h * 0.5 + 4, 'Arrangement');
+    postHeight();
+  }
+  // Stacked variant: epigraph on top, the two products side by side, the infographic below.
+  function vert(x1, y1, x2, y2, ym) { return 'M' + x1 + ',' + y1 + ' V' + ym + ' H' + x2 + ' V' + y2; }
+  function layoutStacked(ep, bird, chart, fin, word, phrase) {
+    var pad = 5;
+    var gap1 = bird.y - ep.b, gap2 = fin.y - bird.b;
+    var phraseX = Math.min(ep.r - 24, phrase.r - 30);
+    // Highlights down into the products, on two different levels so the elbows do not cross.
+    path(vert(word.x + word.w / 2, ep.b + 2, bird.x + bird.w / 2, bird.y - pad, ep.b + gap1 * 0.35));
+    label(bird.x + bird.w / 2, ep.b + gap1 * 0.35 - 5, 'Individual word', 'middle');
+    path(vert(phraseX, ep.b + 2, chart.x + chart.w / 2, chart.y - pad, ep.b + gap1 * 0.7));
+    label(chart.x + chart.w / 2, ep.b + gap1 * 0.7 - 5, 'Subphrase', 'middle');
+    // Both products down into the final infographic.
+    var ym = bird.b + gap2 * 0.5;
+    path(vert(bird.x + bird.w / 2, bird.b + 2, fin.x + fin.w * 0.3, fin.y - pad, ym));
+    path(vert(chart.x + chart.w / 2, chart.b + 2, fin.x + fin.w * 0.7, fin.y - pad, ym));
+    label(fin.x + fin.w / 2, ym - 5, 'Arrangement', 'middle');
+  }
+  layout();
+  new ResizeObserver(layout).observe(stage);
+  window.addEventListener('load', layout);
+})();
+</script>
+</body>
+</html>
