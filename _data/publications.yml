@@ -1,3 +1,12 @@
+- author: Kexue Fu, Gromit Chan, Eunyee Koh, RAY LC, and Tongyu Zhou
+  title: "MoMix: Sketches as Mutable Anchors for Reference-based Design on Infinite Canvases"
+  venue: ACM Conference on Human Factors in Computing Systems (CHI 2027)
+  image: fu-chi2027.png
+  paper: fu-chi2027.pdf
+  link: https://www.youtube.com/watch?v=NAx8aqubryo
+  selected: true
+  type: hci
+
 - author: Huayi Wang, Jun Xu, and Gromit Yeuk-Yin Chan
   title: "Query-Centric Optimization of AI Workflows via Approximate Query Processing and Proxy Models"
   venue: Proceedings of the VLDB Endowment (VLDB 2027)
